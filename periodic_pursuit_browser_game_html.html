@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Periodic Pursuit — Board Adventure</title>
+<style>
+:root{--bg:#f4fbff;--card:#ffffff;--accent:#0b63c6;--muted:#6b7a89;--danger:#e74c3c}
+*{box-sizing:border-box;font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial}
+body{margin:0;background:linear-gradient(180deg,var(--bg),#e9f3ff);color:#042a3b;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:18px}
+.game-wrap{width:100%;max-width:980px;background:var(--card);border-radius:16px;box-shadow:0 10px 30px rgba(6,30,57,0.12);overflow:hidden;display:grid;grid-template-columns:420px 1fr}
+.board-side{padding:18px;background:linear-gradient(180deg,#ffffff,#f7fbff);border-right:1px solid rgba(6,30,57,0.04)}
+.header{display:flex;align-items:center;gap:12px}
+.logo{height:56px;width:56px;border-radius:12px;background:linear-gradient(135deg,var(--accent),#60a7ff);display:flex;align-items:center;justify-content:center;color:white;font-weight:700;font-size:20px}
+.h1{font-size:18px;font-weight:700}
+.small{color:var(--muted);font-size:13px}
+.board{margin-top:14px;display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.cell{height:64px;border-radius:10px;background:linear-gradient(180deg,#ffffff,#eef9ff);display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--accent);box-shadow:0 4px 10px rgba(11,99,198,0.06);position:relative}
+.cell.lab{background:linear-gradient(180deg,#f0fbff,#e6f5ff)}
+.cell.bad{background:linear-gradient(180deg,#fff5f5,#ffecec);color:var(--danger)}
+.cell.bonus{background:linear-gradient(180deg,#f4fff9,#e8fff1);color:#0b8a5b}
+.space-num{position:absolute;top:6px;left:8px;font-size:10px;color:var(--muted);font-weight:600}
+.tokens{display:flex;gap:8px;margin-top:12px}
+.token{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:white;font-weight:800}
+.token.p1{background:linear-gradient(180deg,#1e90ff,#0062c4)}
+.token.p2{background:linear-gradient(180deg,#3ad6ff,#0b86c6)}
+.controls{margin-top:18px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border-radius:10px;background:var(--accent);color:white;font-weight:700;border:0;cursor:pointer;box-shadow:0 8px 20px rgba(11,99,198,0.12)}
+.small-btn{padding:8px 10px;border-radius:9px;background:#eef7ff;border:1px solid rgba(11,99,198,0.06);color:var(--accent);font-weight:700}
+.info{margin-top:14px;font-size:13px}
+.right-side{padding:20px}
+.topbar{display:flex;align-items:center;justify-content:space-between}
+.scoreboard{display:flex;gap:12px;align-items:center}
+.score-card{background:linear-gradient(180deg,#f7fbff,#ffffff);padding:12px;border-radius:12px;min-width:140px;box-shadow:0 6px 18px rgba(6,30,57,0.04)}
+.score-card p{margin:0}
+.score-num{font-size:20px;font-weight:800;color:var(--accent)}
+.log{margin-top:16px;background:#f4fbff;padding:12px;border-radius:12px;height:260px;overflow:auto;border:1px solid rgba(6,30,57,0.04)}
+.modal-overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(2,18,36,0.45)}
+.modal-card{width:100%;max-width:720px;background:var(--card);padding:18px;border-radius:12px;box-shadow:0 20px 60px rgba(6,30,57,0.3)}
+.q{font-size:18px;font-weight:700;margin-bottom:8px}
+.answers{display:flex;flex-wrap:wrap;gap:8px}
+.ans{padding:10px 12px;border-radius:10px;background:#f0f7ff;border:1px solid rgba(6,30,57,0.04);cursor:pointer;font-weight:700}
+.ans.correct{outline:3px solid rgba(6,160,80,0.12)}
+.timer{font-size:14px;color:var(--muted);margin-top:8px}
+.footer{margin-top:12px;display:flex;gap:8px;justify-content:flex-end}
+.small-muted{font-size:12px;color:var(--muted)}
+.instructions{font-size:13px;color:var(--muted);margin-top:8px}
+@media(max-width:880px){.game-wrap{grid-template-columns:1fr}.board-side{order:2}.right-side{order:1}}
+</style>
+</head>
+<body>
+<div class="game-wrap" role="application">
+  <div class="board-side">
+    <div class="header"><div class="logo">PP</div><div>
+      <div class="h1">Periodic Pursuit — Board Adventure</div>
+      <div class="small">Two-player • Medium • Lab style</div>
+    </div></div>
+
+    <div class="board" id="board"></div>
+
+    <div class="tokens">
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <div class="token p1" id="p1token">A</div>
+        <div class="small-muted">Player 1</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <div class="token p2" id="p2token">B</div>
+        <div class="small-muted">Player 2</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div style="display:flex;gap:8px;margin-top:12px;">
+        <button class="btn" id="rollBtn">Roll Dice 🎲</button>
+        <button class="small-btn" id="newBtn">New Game</button>
+      </div>
+      <div class="info">Last roll: <span id="lastRoll">—</span></div>
+      <div class="instructions">Land on colored spaces to trigger events. Answer correctly to keep your position. First to reach space 25 (Nobel Prize) wins!</div>
+    </div>
+  </div>
+
+  <div class="right-side">
+    <div class="topbar">
+      <div class="scoreboard">
+        <div class="score-card">
+          <p class="small-muted">Player 1</p>
+          <div class="score-num" id="score1">0</div>
+        </div>
+        <div class="score-card">
+          <p class="small-muted">Player 2</p>
+          <div class="score-num" id="score2">0</div>
+        </div>
+      </div>
+      <div style="text-align:right">
+        <div class="small-muted">Turn:</div>
+        <div id="turnLabel" style="font-weight:800;color:var(--accent)">Player 1</div>
+      </div>
+    </div>
+
+    <div class="log" id="log"></div>
+
+    <div style="margin-top:12px;display:flex;gap:8px;align-items:center;justify-content:space-between">
+      <div class="small-muted">Medium difficulty questions • Timed answers (30s)</div>
+      <div style="display:flex;gap:8px">
+        <button class="small-btn" id="soundToggle">🔊 Sound: On</button>
+        <button class="small-btn" id="helpBtn">How to play</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal container (we'll populate with DOM nodes) -->
+<div id="modalRoot"></div>
+
+<script>
+// Avoid document.write entirely. Build DOM programmatically to prevent quoting errors.
+
+const BOARD_SIZE = 25;
+const boardEl = document.getElementById("board");
+const logEl = document.getElementById("log");
+const rollBtn = document.getElementById("rollBtn");
+const newBtn = document.getElementById("newBtn");
+const lastRoll = document.getElementById("lastRoll");
+const turnLabel = document.getElementById("turnLabel");
+const score1El = document.getElementById("score1");
+const score2El = document.getElementById("score2");
+const modalRoot = document.getElementById("modalRoot");
+const soundToggle = document.getElementById("soundToggle");
+const helpBtn = document.getElementById("helpBtn");
+let soundOn = true;
+
+let players = [ {pos:0,score:0,name:"Player 1"}, {pos:0,score:0,name:"Player 2"} ];
+let current = 0;
+let rolling = false;
+
+const cells = [];
+const specialIndices = new Set([3,5,8,10,12,14,16,18,20,22]);
+const badIndices = new Set([6,13,19]);
+const bonusIndices = new Set([4,9,15,21]);
+for(let i=1;i<=BOARD_SIZE;i++){
+  let t = "normal";
+  if(specialIndices.has(i)) t = "lab";
+  if(badIndices.has(i)) t = "bad";
+  if(bonusIndices.has(i)) t = "bonus";
+  cells.push({i,type:t});
+}
+
+function renderBoard(){
+  boardEl.innerHTML = "";
+  for(const c of cells){
+    const d = document.createElement("div");
+    d.className = "cell" + (c.type === "lab" ? " lab" : "") + (c.type === "bad" ? " bad" : "") + (c.type === "bonus" ? " bonus" : "");
+    const icon = c.type === "lab" ? "🔬" : (c.type === "bad" ? "☣️" : (c.type === "bonus" ? "⭐" : ""));
+    d.innerHTML = `<div class=\"space-num\">${c.i}</div>${icon}`;
+    boardEl.appendChild(d);
+  }
+  placeTokens();
+}
+
+function placeTokens(){
+  const cellsEls = boardEl.children;
+  for(let i=0;i<cellsEls.length;i++){
+    cellsEls[i].querySelectorAll('.placed-token').forEach(n => n.remove());
+  }
+  players.forEach((p,idx) => {
+    const pos = Math.min(Math.max(p.pos,0), BOARD_SIZE) - 1;
+    const target = pos >= 0 ? boardEl.children[pos] : boardEl.children[0];
+    const marker = document.createElement('div');
+    marker.className = 'placed-token';
+    marker.style.position = 'absolute';
+    marker.style.bottom = '8px';
+    marker.style.right = idx === 0 ? '8px' : '44px';
+    marker.style.width = '26px'; marker.style.height = '26px'; marker.style.borderRadius = '50%'; marker.style.color = 'white'; marker.style.display = 'flex'; marker.style.alignItems = 'center'; marker.style.justifyContent = 'center'; marker.style.fontWeight = '800';
+    marker.style.background = idx === 0 ? 'linear-gradient(180deg,#1e90ff,#0062c4)' : 'linear-gradient(180deg,#3ad6ff,#0b86c6)';
+    marker.textContent = idx === 0 ? 'A' : 'B';
+    target.appendChild(marker);
+  });
+}
+
+const questions = [
+  {q: "Which element has atomic number 8?", a: ["Nitrogen","Oxygen","Carbon","Fluorine"], correct: 1},
+  {q: "What type of bond is formed when electrons are transferred?", a: ["Covalent","Ionic","Metallic","Hydrogen"], correct: 1},
+  {q: "Balance: H2 + O2 -> H2O. What coefficient for H2O?", a: ["1","2","3","4"], correct: 1},
+  {q: "pH of a neutral solution at 25°C?", a: ["0","7","14","1"], correct: 1},
+  {q: "Which is a strong acid?", a: ["Acetic acid","Hydrochloric acid","Carbonic acid","Formic acid"], correct: 1},
+  {q: "Electronegativity increases in which direction?", a: ["Down a group","Across a period (left→right)","Across a period (right→left)","Down then left"], correct: 1},
+  {q: "Which gas is produced when acids react with carbonates?", a: ["Oxygen","Hydrogen","Carbon dioxide","Nitrogen"], correct: 2},
+  {q: "Which of these is an alkali metal?", a: ["Calcium","Potassium","Copper","Iron"], correct: 1},
+  {q: "What is the oxidation state of Cl in NaCl?", a: ["+1","-1","0","+2"], correct: 1},
+  {q: "Which orbital shape is p?", a: ["Spherical","Dumbbell","Clover","Donut"], correct: 1},
+  {q: "Name the process: liquid -> gas", a: ["Condensation","Sublimation","Evaporation","Freezing"], correct: 2},
+  {q: "Which of the following is a covalent molecule?", a: ["NaCl","H2O","KBr","CaO"], correct: 1},
+  {q: "What does the coefficient represent in a chemical equation?", a: ["Number of atoms","Number of molecules","Type of element","Charge"], correct: 1},
+  {q: "Which property increases down a group for alkali metals?", a: ["Ionization energy","Atomic radius","Electronegativity","Melting point"], correct: 1},
+  {q: "What is the main product of combustion of hydrocarbons?", a: ["CO2 and H2O","CO and H2","C and H2","N2"], correct: 0},
+  {q: "Which is amphoteric (reacts with both acid and base)?", a: ["NaCl","Aluminum oxide","HCl","KOH"], correct: 1},
+  {q: "What is the molar mass unit?", a: ["grams per mole","moles per liter","grams","moles"], correct: 0},
+  {q: "Which term describes a reaction that absorbs heat?", a: ["Exothermic","Endothermic","Isothermal","Adiabatic"], correct: 1},
+  {q: "Which is a transition metal?", a: ["Sodium","Iron","Oxygen","Neon"], correct: 1},
+  {q: "What is the charge of an electron?", a: ["Positive","Neutral","Negative","Variable"], correct: 2},
+  {q: "Which solution has the highest [H+]?", a: ["pH=2","pH=6","pH=8","pH=12"], correct: 0},
+  {q: "Which reagent is commonly used to test for presence of starch?", a: ["Benedicts","Iodine","Litmus","Phenolphthalein"], correct: 1},
+  {q: "What does \"aq\" mean in an equation?", a: ["Gaseous","Aqueous","Solid","Molten"], correct: 1},
+  {q: "Which is an example of a decomposition reaction?", a: ["2H2 + O2 -> 2H2O","CaCO3 -> CaO + CO2","Na + Cl2 -> NaCl","C + O2 -> CO2"], correct: 1},
+  {q: "Which element is most electronegative?", a: ["Fluorine","Oxygen","Chlorine","Nitrogen"], correct: 0},
+  {q: "Which of these increases reaction rate?", a: ["Lower temperature","Catalyst","Removing reactant","Decreasing surface area"], correct: 1},
+  {q: "What is Avogadro's number (approx)?", a: ["6.02×10^23","3.00×10^8","1.60×10^-19","9.81"], correct: 0},
+  {q: "Which bond is strongest?", a: ["Single covalent","Double covalent","Triple covalent","Hydrogen bond"], correct: 2},
+  {q: "Which is a polar molecule?", a: ["CO2","CH4","NH3","O2"], correct: 2},
+  {q: "Which state has fixed volume but no fixed shape?", a: ["Solid","Liquid","Gas","Plasma"], correct: 1},
+  {q: "What product forms when an acid reacts with a base?", a: ["Salt and water","Only salt","Only water","Gas"], correct: 0}
+];
+
+function gameLog(text){
+  const p = document.createElement('div'); p.textContent = text; logEl.prepend(p);
+}
+
+const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+let audioCtx = null;
+function beep(freq = 440, duration = 0.12, vol = 0.05){
+  if(!soundOn) return;
+  try{
+    if(!audioCtx) audioCtx = new AudioContextClass();
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = 'sine'; o.frequency.value = freq; g.gain.value = vol;
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + duration);
+  }catch(e){/* ignore audio errors */}
+}
+
+function rollDice(){
+  if(rolling) return;
+  rolling = true; rollBtn.disabled = true;
+  const r = Math.floor(Math.random() * 6) + 1;
+  lastRoll.textContent = r;
+  gameLog(`${players[current].name} rolled a ${r}`);
+  beep(520, 0.08, 0.04);
+  setTimeout(() => { movePlayer(current, r); rolling = false; rollBtn.disabled = false; }, 700);
+}
+
+function movePlayer(idx, steps){
+  players[idx].pos += steps;
+  if(players[idx].pos > BOARD_SIZE) players[idx].pos = BOARD_SIZE;
+  placeTokens();
+  const landed = players[idx].pos;
+  gameLog(`${players[idx].name} moved to ${landed}`);
+  const cellType = cells[landed - 1]?.type || 'normal';
+  if(landed === BOARD_SIZE){ endGame(idx); return; }
+  if(cellType === 'lab'){ askQuestion(idx); }
+  else if(cellType === 'bad'){ players[idx].pos = Math.max(0, players[idx].pos - 2); gameLog(`${players[idx].name} hit a lab accident and slips back 2 spaces!`); beep(220,0.2,0.06); placeTokens(); nextTurn(); }
+  else if(cellType === 'bonus'){ players[idx].score += 2; gameLog(`${players[idx].name} found a bonus reagent! +2 points.`); beep(880,0.12,0.06); updateScores(); nextTurn(); }
+  else { nextTurn(); }
+}
+
+function endGame(winnerIdx){
+  gameLog(`${players[winnerIdx].name} reached the Nobel Prize and wins! 🏆`);
+  showGenericModal(`${players[winnerIdx].name} Wins! 🎉`, `${players[0].name}: ${players[0].score} | ${players[1].name}: ${players[1].score}`, true);
+  beep(1100,0.25,0.08);
+  rollBtn.disabled = true;
+}
+
+function nextTurn(){ current = (current + 1) % 2; turnLabel.textContent = players[current].name; }
+function updateScores(){ score1El.textContent = players[0].score; score2El.textContent = players[1].score; }
+
+// Modal helpers: build DOM nodes instead of innerHTML strings to avoid quoting/parsing issues
+function clearModal(){ modalRoot.innerHTML = ''; }
+
+function showGenericModal(title, bodyText, showPlayAgain){
+  clearModal();
+  const overlay = document.createElement('div'); overlay.className = 'modal-overlay';
+  const card = document.createElement('div'); card.className = 'modal-card';
+  const h = document.createElement('h2'); h.textContent = title;
+  const p = document.createElement('p'); p.textContent = bodyText;
+  card.appendChild(h); card.appendChild(p);
+  const footer = document.createElement('div'); footer.className = 'footer';
+  if(showPlayAgain){
+    const playBtn = document.createElement('button'); playBtn.className = 'btn'; playBtn.textContent = 'Play Again';
+    playBtn.addEventListener('click', () => { closeModal(); newGame(); });
+    footer.appendChild(playBtn);
+  }
+  const closeBtn = document.createElement('button'); closeBtn.className = 'small-btn'; closeBtn.textContent = 'Close';
+  closeBtn.addEventListener('click', closeModal);
+  footer.appendChild(closeBtn);
+  card.appendChild(footer);
+  overlay.appendChild(card); modalRoot.appendChild(overlay);
+}
+
+function showModalForQuestion(questionObj, playerIdx){
+  clearModal();
+  const overlay = document.createElement('div'); overlay.className = 'modal-overlay';
+  const card = document.createElement('div'); card.className = 'modal-card';
+  const qEl = document.createElement('div'); qEl.className = 'q'; qEl.textContent = questionObj.q;
+  card.appendChild(qEl);
+  const answersWrap = document.createElement('div'); answersWrap.className = 'answers';
+
+  let timeLeft = 30;
+  const timerEl = document.createElement('div'); timerEl.className = 'timer'; timerEl.textContent = `Time left: ${timeLeft}s`;
+
+  // create answer buttons
+  questionObj.a.forEach((opt, idx) => {
+    const btn = document.createElement('button'); btn.className = 'ans'; btn.type = 'button'; btn.textContent = `${String.fromCharCode(65 + idx)}. ${opt}`;
+    btn.addEventListener('click', () => { clearInterval(tid); handleAnswer(idx, questionObj, playerIdx, overlay); });
+    answersWrap.appendChild(btn);
+  });
+
+  card.appendChild(answersWrap);
+  card.appendChild(timerEl);
+  const footer = document.createElement('div'); footer.className = 'footer';
+  const forfeit = document.createElement('button'); forfeit.className = 'small-btn'; forfeit.textContent = 'Forfeit';
+  forfeit.addEventListener('click', () => { clearInterval(tid); handleAnswer(null, questionObj, playerIdx, overlay); });
+  footer.appendChild(forfeit);
+  card.appendChild(footer);
+  overlay.appendChild(card);
+  modalRoot.appendChild(overlay);
+
+  // timer
+  const tid = setInterval(() => {
+    timeLeft--; timerEl.textContent = `Time left: ${timeLeft}s`;
+    if(timeLeft <= 0){ clearInterval(tid); handleAnswer(null, questionObj, playerIdx, overlay); }
+  }, 1000);
+}
+
+function handleAnswer(chosen, q, playerIdx, overlayNode){
+  // mark correct answer visually
+  const buttons = overlayNode.querySelectorAll('.ans');
+  buttons.forEach((b, idx) => { if(idx === q.correct) b.classList.add('correct'); if(idx === chosen && idx !== q.correct) b.style.opacity = '0.5'; });
+  setTimeout(() => {
+    clearModal();
+    if(chosen === q.correct){ players[playerIdx].score += 3; gameLog(`${players[playerIdx].name} answered correctly! +3 points.`); beep(780,0.12,0.06); updateScores(); }
+    else { players[playerIdx].pos = Math.max(0, players[playerIdx].pos - 1); gameLog(`${players[playerIdx].name} answered incorrectly (or timed out). Move back 1 space.`); beep(240,0.18,0.06); placeTokens(); }
+    nextTurn();
+  }, 700);
+}
+
+function askQuestion(playerIdx){
+  const q = questions[Math.floor(Math.random() * questions.length)];
+  gameLog(`${players[playerIdx].name} faces a question: ${q.q}`);
+  showModalForQuestion(q, playerIdx);
+}
+
+function closeModal(){ clearModal(); }
+
+function newGame(){
+  players = [ {pos:0,score:0,name:"Player 1"}, {pos:0,score:0,name:"Player 2"} ];
+  current = 0; rolling = false; turnLabel.textContent = players[current].name; lastRoll.textContent = '—'; updateScores(); renderBoard(); logEl.innerHTML = ''; rollBtn.disabled = false; gameLog('New game started. Good luck!');
+}
+
+soundToggle.addEventListener('click', () => { soundOn = !soundOn; soundToggle.textContent = soundOn ? '🔊 Sound: On' : '🔇 Sound: Off'; if(soundOn) beep(660,0.08,0.04); });
+rollBtn.addEventListener('click', rollDice);
+newBtn.addEventListener('click', () => { if(confirm('Start a new game?')) newGame(); });
+helpBtn.addEventListener('click', () => { showGenericModal('How to play', 'Two players take turns. Click Roll Dice to move. Land on 🔬 lab spaces to answer timed chemistry questions (30s). Correct answer = +3 points and stay. Wrong or timed out = move back 1 space. ☣️ Bad spaces move you back 2 spaces. ⭐ Bonus spaces give +2 points. First to reach space 25 (Nobel Prize) wins.', false); });
+
+renderBoard(); newGame();
+</script>
+</body>
+</html>
